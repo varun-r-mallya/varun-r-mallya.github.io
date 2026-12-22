@@ -1,0 +1,11 @@
+digraph tailnet {
+  graph [rankdir=LR, bgcolor="transparent", nodesep=0.25, ranksep=1.3, fontname="Helvetica"];
+  node  [shape=box, style=rounded, fontname="Helvetica", fontsize=12, width=1.3, margin="0.15,0.08"];
+  edge  [fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  home [label="home-node\nPrometheus + Grafana", height=1.6];
+  home -> compiler [label="metrics, sleep (SSH)\nwake (LAN)"];
+  home -> gateway  [label="metrics"];
+  home -> himari   [label="metrics"];
+  home -> veldora  [label="metrics"];
+}

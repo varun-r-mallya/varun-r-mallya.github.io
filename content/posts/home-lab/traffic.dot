@@ -1,0 +1,20 @@
+digraph traffic {
+  graph [rankdir=TB, bgcolor="transparent", nodesep=0.3, ranksep=0.45, fontname="Helvetica", fontsize=12];
+  node  [shape=box, style=rounded, fontname="Helvetica", fontsize=12, margin="0.15,0.08"];
+  edge  [fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  you [label="someone on the internet"];
+  cf  [label="Cloudflare"];
+  you -> cf [label=" https"];
+
+  subgraph cluster_home { label="home-node"; style=rounded;
+    t1 [label="cloudflared"]; apps [label="Gitea, Memos\nand friends"];
+    t1 -> apps;
+  }
+  subgraph cluster_himari { label="himari"; style=rounded;
+    t2 [label="cloudflared"]; music [label="music.xeon.me"]; bpf [label="pythonbpf.xeon.me\n(Firecracker)"];
+    t2 -> music; t2 -> bpf;
+  }
+  cf -> t1 [label=" tunnel"];
+  cf -> t2 [label=" tunnel"];
+}

@@ -1,0 +1,14 @@
+digraph backups {
+  graph [rankdir=LR, bgcolor="transparent", nodesep=0.3, ranksep=1.0, fontname="Helvetica"];
+  node  [shape=box, style=rounded, fontname="Helvetica", fontsize=12, margin="0.15,0.08"];
+  edge  [fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  nc   [label="Nextcloud files\n(BarraCuda)"];
+  apps [label="app data\n(SSD)"];
+  vms  [label="gateway and himari"];
+  iw   [label="IronWolf", height=1.8];
+
+  nc   -> iw [label="borg, every 2nd day"];
+  apps -> iw [label="periodic snapshots"];
+  vms  -> iw [label="monthly pull"];
+}
