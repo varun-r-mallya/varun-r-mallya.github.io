@@ -23,6 +23,14 @@ Its tasks are idempotent, so replaying a playbook on an already correct machine 
 - **compiler**: another laptop at home, which can be put to sleep and woken remotely.
 - **gateway**, **himari** and **veldora**: VMs on Oracle Cloud.
 
+| Machine | Hardware | CPU | RAM | Storage | OS |
+|---|---|---|---|---|---|
+| home-node | Toshiba Satellite Radius P55W-B | Intel i7-4510U, 2 cores / 4 threads | 8 GB | 500 GB SSD, 2 × 4 TB HDD, 500 GB HDD | Ubuntu 26.04 |
+| compiler | Lenovo IdeaPad Gaming 3 15IMH05 | Intel 10th gen, 6 cores / 12 threads | 16 GB | 1 TB HDD | Ubuntu 26.04 |
+| gateway | Oracle Cloud VM | AMD EPYC 7551, 2 vCPUs | 1 GB | 50 GB | Ubuntu 24.04 |
+| himari | Oracle Cloud VM | AMD EPYC 7551, 2 vCPUs | 1 GB | 50 GB | Ubuntu 24.04 |
+| veldora | Oracle Cloud VM | Arm Neoverse-N1, 4 cores | 24 GB | 100 GB | Ubuntu 24.04 |
+
 The machines talk to each other over [Tailscale](https://tailscale.com). The public web apps go through Cloudflare tunnels, which dial out and need no open port.
 
 ![Requests go from the internet to Cloudflare, then through a tunnel to home-node or himari](traffic.svg)
@@ -64,7 +72,6 @@ An RTC alarm also wakes compiler on a 14 day schedule, and it shuts down at 10% 
 
 ## VMs
 
-- **gateway** runs an IITR attendance bot.
 - **himari** is production. It serves [music.xeon.me](https://music.xeon.me) (Navidrome, beets and Maloja) and the [PythonBPF playground](https://pythonbpf.xeon.me), which needs KVM for Firecracker.
 - **veldora** only exports metrics. Nothing else on it is managed by ansible.
 

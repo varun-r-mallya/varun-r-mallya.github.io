@@ -154,3 +154,17 @@ footer a {
     border-color: #e3b341;
   }
 }
+
+table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.85em;
+}
+
+th, td {
+  border: 1px solid #8886;
+  padding: 0.3em 0.5em;
+  text-align: left;
+  vertical-align: top;
+}
