@@ -15,6 +15,11 @@ digraph traffic {
     t2 [label="cloudflared"]; music [label="music.xeon.me"]; bpf [label="pythonbpf.xeon.me\n(Firecracker)"];
     t2 -> music; t2 -> bpf;
   }
+  subgraph cluster_gateway { label="gateway"; style=rounded;
+    t3 [label="cloudflared"]; monitor [label="monitoring.xeon.me"];
+    t3 -> monitor;
+  }
   cf -> t1 [label=" tunnel"];
   cf -> t2 [label=" tunnel"];
+  cf -> t3 [label=" tunnel"];
 }

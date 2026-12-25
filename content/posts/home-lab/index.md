@@ -2,7 +2,7 @@
 title: My homelab setup
 date: 2026-12-22
 author: Varun R Mallya
-description: An AI-written overview of what runs where.
+description: The laptops and cloud VMs behind my files, media, music, and monitoring.
 tags:
   - homelab
   - ansible
@@ -10,18 +10,13 @@ tags:
 toc: false
 ---
 
-**Note:** This post was written by AI. I will write one on my own as I get time.
-
 ![The rack cabinet, with the router and power strip on top](rack.jpg)
 
-The setup is described in one ansible repository.
-Its tasks are idempotent, so replaying a playbook on an already correct machine changes nothing.
+Most of what I self-host runs on a Toshiba laptop in this rack. It's called home-node, and it holds my files, Git repos, notes, and media library. The laptop boots from an SSD, with two hard drives in a USB dock for most of the data. A second laptop can spend most of its time asleep. The Oracle VMs run the public services I want available even when the rack at home is down.
 
-## Machines
+I keep the machine setup in one Ansible repo. The playbooks handle packages, accounts, mounts, and services, so I can apply one change or use the same setup to rebuild a machine.
 
-- **home-node**: a Toshiba laptop running Ubuntu 26.04, which does most of the work at home.
-- **compiler**: another laptop at home, which can be put to sleep and woken remotely.
-- **gateway**, **himari** and **veldora**: VMs on Oracle Cloud.
+## The machines
 
 | Machine | Hardware | CPU | RAM | Storage | OS |
 |---|---|---|---|---|---|
@@ -31,61 +26,62 @@ Its tasks are idempotent, so replaying a playbook on an already correct machine 
 | himari | Oracle Cloud VM | AMD EPYC 7551, 2 vCPUs | 1 GB | 50 GB | Ubuntu 24.04 |
 | veldora | Oracle Cloud VM | Arm Neoverse-N1, 4 cores | 24 GB | 100 GB | Ubuntu 24.04 |
 
-The machines talk to each other over [Tailscale](https://tailscale.com). The public web apps go through Cloudflare tunnels, which dial out and need no open port.
+The machines reach each other over [Tailscale](https://tailscale.com) for administration and metrics. The public web apps use Cloudflare Tunnels. The tunnel connector dials out from each host, so I can publish a web app on home-node without forwarding a port on the router.
 
-![Requests go from the internet to Cloudflare, then through a tunnel to home-node or himari](traffic.svg)
+![Public HTTPS traffic goes through Cloudflare to web apps on home-node, himari, and gateway](traffic.svg)
 
-Metrics and sleep commands travel over Tailscale, and Wake-on-LAN over the local network.
-
-![home-node collects metrics from compiler, gateway, himari and veldora, and can put compiler to sleep or wake it](tailnet.svg)
-
-## home-node
+## What runs on home-node
 
 ![Inside the rack: laptop hardware on the shelf, two drives in a USB dock and a backup drive below](inside.jpg)
 
-Two 4TB drives, an IronWolf and a BarraCuda, sit in a USB dock. Both use btrfs, with mergerfs pooling them.
+### Files, Git, and notes
 
-Services:
+**Nextcloud** handles file sync. Its live files sit on the BarraCuda in a dedicated Btrfs subvolume. **Gitea** is where I host Git repos, and **Memos** gives me somewhere to drop short notes. Those two run in rootless Docker under a dedicated account. I back up their app data separately, so rebuilding the SSD doesn't depend on keeping the old containers around.
 
-- Nextcloud for files
-- Gitea and Memos, in rootless Docker under a locked user
-- Jellyfin, Seanime, qBittorrent and Sublarr for media
-- Prometheus and Grafana for monitoring all the machines
+The dock has two 4 TB drives, an IronWolf and a BarraCuda. Both use Btrfs, and mergerfs gives me a single path for folders I want to access as one pool. The pool is for general storage. Nextcloud and the media library each use a specific drive, so I know which disk holds the live files and where to put the backup.
 
-Sleep is masked, the lid is ignored and the backlight is forced to 0.
-The battery acts as a UPS, with a clean shutdown when it gets critically low.
-A hardware watchdog resets the machine after a 30 second freeze.
+### How the media apps fit together
 
-The ISP (Jio) rewrites plain DNS answers, which broke TMDB lookups, so home-node does all its DNS over TLS.
+**Seanime** is the anime library and the place I go to find episodes. It hands downloads to **qBittorrent**, which writes them to the IronWolf. **Jellyfin** serves the library to playback devices, and **Sublarr** looks for subtitles and writes them alongside the videos.
 
-## compiler
+All four apps see the same path, `/mnt/lts-data`. When Seanime tells qBittorrent where to put a file, the path means the same thing to both apps. Jellyfin and Sublarr can then work from the same files without a second copy of the library. The media mount has its own Btrfs subvolume, which keeps a busy downloads folder out of the scheduled snapshots.
 
-From home-node:
+### What happened when the dock dropped off
 
-```sh
-compiler sleep
-compiler wake   # Wake-on-LAN
-```
+After a power interruption, Linux rediscovered the IronWolf under a new device name. The media mount still pointed at the old device. The disk looked like it was back, while qBittorrent, Seanime, and Jellyfin stayed down.
 
-The SSH key used for this can only run the sleep command.
-An RTC alarm also wakes compiler on a 14 day schedule, and it shuts down at 10% battery.
+The recovery code now in Ansible checks both drives on reconnect and retries every 30 seconds. It verifies that each mount belongs to the expected drive and is writable before starting the apps that use it. If a stale mount is still busy, recovery waits and tries again. The mergerfs pool comes back once both drives are ready.
 
-## VMs
+For a planned move, maintenance mode stops the disk-dependent apps, unmounts the filesystems, and parks both drives before powering off the dock. It pauses automatic recovery until I reconnect the dock and exit maintenance. The laptop's battery can keep home-node running during the move.
 
-- **himari** is production. It serves [music.xeon.me](https://music.xeon.me) (Navidrome, beets and Maloja) and the [PythonBPF playground](https://pythonbpf.xeon.me), which needs KVM for Firecracker.
-- **veldora** only exports metrics. Nothing else on it is managed by ansible.
+I also keep sleep disabled on home-node, blank the backlight, and shut down cleanly if the battery gets critically low. A hardware watchdog resets it after a 30-second freeze. One smaller fix came from a broken movie lookup. Jio was rewriting plain DNS answers for TMDB, so I switched home-node to DNS over TLS.
 
-## Backups
+## A laptop that gets to sleep
 
-![Nextcloud files, app data and the VM copies all end up on the IronWolf drive](backups.svg)
+Compiler is the other laptop. From home-node I can run `compiler sleep` over Tailscale or `compiler wake` over the local network using Wake-on-LAN. The SSH key for putting it to sleep is restricted to that command. It also has a scheduled wake-up every two weeks and shuts down if its battery falls to 10%.
 
-- Nextcloud is exported into a [borg](https://www.borgbackup.org) repository every second day, on a different drive from the live data.
-- App data is snapshotted periodically, with each service stopped briefly for a consistent copy.
-- home-node pulls a copy of gateway and himari once a month.
+## The VMs and what they do
 
-If home-node's SSD dies, the plan is to reinstall Ubuntu, run the playbook and restore from the data drives.
-The Nextcloud restore has not been tested end to end.
+**Gateway** runs the monitoring stack at `monitoring.xeon.me`, a RustDesk relay, and an attendance bot. I use the RustDesk relay for remote desktop sessions.
 
-## Secrets
+**Himari** hosts my [music stack](https://music.xeon.me) and the [PythonBPF playground](https://pythonbpf.xeon.me). Beets keeps the music library organised, Navidrome serves it to music players, and Maloja records what gets played. The playground runs code in Firecracker microVMs, which is why this VM needs KVM support.
 
-The repository holds no plain text passwords or tokens. The tunnel token, scrape passwords and app data stay on the hosts.
+**Veldora** is the Arm VM. The only service this Ansible repo manages there is the metrics exporter.
+
+## Why I have two Grafanas
+
+Home-node still has its own Prometheus and Grafana for local dashboards. Gateway has a separate copy, so it can notice when home-node goes offline. Prometheus polls the machines over Tailscale, and Grafana turns those metrics into dashboards and alert rules.
+
+![Home-node and gateway scrape metrics over Tailscale. Gateway handles email alerts.](tailnet.svg)
+
+Compiler can be intentionally asleep, so its offline alert checks whether it was supposed to be awake. A USB disconnect is a different case. Home-node records each disconnect as an event, so gateway can pick it up on the next scrape even if the disk is already back by then. Those are the events the disk email alerts are configured to use.
+
+## What I can restore
+
+![Nextcloud backups, app archives, and copies of the two VMs land on the IronWolf](backups.svg)
+
+Nextcloud exports to a [Borg](https://www.borgbackup.org) repository on the IronWolf every other day. I keep separate archives for Gitea and Memos data and for Jellyfin, qBittorrent, and Seanime settings. The backup jobs briefly stop each app so its data stays consistent while it is copied. Home-node also pulls a copy of gateway and himari once a month.
+
+If the SSD dies, my plan is to reinstall Ubuntu, run the playbook, and restore app data from the drives. The Nextcloud restore is still the part I need to test end to end. I also need the tunnel and monitoring credentials to get the rebuilt machine back online.
+
+*I used AI to draft this post.*
