@@ -26,7 +26,7 @@ I keep the machine setup in one Ansible repo. The playbooks handle packages, acc
 | himari | Oracle Cloud VM | AMD EPYC 7551, 2 vCPUs | 1 GB | 50 GB | Ubuntu 24.04 |
 | veldora | Oracle Cloud VM | Arm Neoverse-N1, 4 cores | 24 GB | 100 GB | Ubuntu 24.04 |
 
-The machines reach each other over [Tailscale](https://tailscale.com) for administration and metrics. The public web apps use Cloudflare Tunnels. The tunnel connector dials out from each host, so I can publish a web app on home-node without forwarding a port on the router.
+The machines talk to each other over [Tailscale](https://tailscale.com) for administration and metrics. The public web apps use Cloudflare Tunnels. The tunnel connector dials out from each host, so I can publish a web app on home-node without forwarding a port on the router.
 
 ![Public HTTPS traffic goes through Cloudflare to web apps on home-node, himari, and gateway](traffic.svg)
 
@@ -40,13 +40,13 @@ The machines reach each other over [Tailscale](https://tailscale.com) for admini
 
 The dock has two 4 TB drives, an IronWolf and a BarraCuda. Both use Btrfs, and mergerfs gives me a single path for folders I want to access as one pool. The pool is for general storage. Nextcloud and the media library each use a specific drive, so I know which disk holds the live files and where to put the backup.
 
-### How the media apps fit together
+### Media apps
 
 **Seanime** is the anime library and the place I go to find episodes. It hands downloads to **qBittorrent**, which writes them to the IronWolf. **Jellyfin** serves the library to playback devices, and **Sublarr** looks for subtitles and writes them alongside the videos.
 
 All four apps see the same path, `/mnt/lts-data`. When Seanime tells qBittorrent where to put a file, the path means the same thing to both apps. Jellyfin and Sublarr can then work from the same files without a second copy of the library. The media mount has its own Btrfs subvolume, which keeps a busy downloads folder out of the scheduled snapshots.
 
-### What happened when the dock dropped off
+### Dealing with power cuts.
 
 After a power interruption, Linux rediscovered the IronWolf under a new device name. The media mount still pointed at the old device. The disk looked like it was back, while qBittorrent, Seanime, and Jellyfin stayed down.
 
@@ -56,17 +56,17 @@ For a planned move, maintenance mode stops the disk-dependent apps, unmounts the
 
 I also keep sleep disabled on home-node, blank the backlight, and shut down cleanly if the battery gets critically low. A hardware watchdog resets it after a 30-second freeze. One smaller fix came from a broken movie lookup. Jio was rewriting plain DNS answers for TMDB, so I switched home-node to DNS over TLS.
 
-## A laptop that gets to sleep
+## My fat laptop sleeps most of the time.
 
-Compiler is the other laptop. From home-node I can run `compiler sleep` over Tailscale or `compiler wake` over the local network using Wake-on-LAN. The SSH key for putting it to sleep is restricted to that command. It also has a scheduled wake-up every two weeks and shuts down if its battery falls to 10%.
+Compiler is the other laptop. From home-node I can run `compiler sleep` over Tailscale or `compiler wake` over the local network using Wake-on-LAN. The SSH key for putting it to sleep is restricted to that command. It also has a scheduled wake-up every two weeks and shuts down if its battery falls to 10%. This is done using the RTC on the laptop. I am a huge fan of hardware watchdogs and hardware wakeups because of this.
 
 ## The VMs and what they do
 
-**Gateway** runs the monitoring stack at `monitoring.xeon.me`, a RustDesk relay, and an attendance bot. I use the RustDesk relay for remote desktop sessions.
+**Gateway** runs the monitoring stack at `monitoring.xeon.me` and a RustDesk relay.
 
-**Himari** hosts my [music stack](https://music.xeon.me) and the [PythonBPF playground](https://pythonbpf.xeon.me). Beets keeps the music library organised, Navidrome serves it to music players, and Maloja records what gets played. The playground runs code in Firecracker microVMs, which is why this VM needs KVM support.
+**Himari** hosts my [music stack](https://music.xeon.me) and the [PythonBPF playground](https://pythonbpf.xeon.me). Beets keeps the music library organised, Navidrome serves it to music players, and Maloja records what gets played. The playground runs code in Firecracker microVMs, which is why this VM needs KVM support. My music is pretty good now after a large amount of scrobbles on my phone from panoscrobble.
 
-**Veldora** is the Arm VM. The only service this Ansible repo manages there is the metrics exporter.
+**Veldora** is the Arm VM. The only service this Ansible repo manages there is the metrics exporter. I use this as a general purpose cloud VM for cloud VM things like running shady cron jobs and as an ARM playground.
 
 ## Why I have two Grafanas
 
@@ -84,4 +84,10 @@ Nextcloud exports to a [Borg](https://www.borgbackup.org) repository on the Iron
 
 If the SSD dies, my plan is to reinstall Ubuntu, run the playbook, and restore app data from the drives. The Nextcloud restore is still the part I need to test end to end. I also need the tunnel and monitoring credentials to get the rebuilt machine back online.
 
-*I used AI to draft this post.*
+## Other things
+I also have a small Raspberrry Pi Zero 2 W that I keep in my room at IIT Roorkee that is my default unmonitored VPN to the IITR network. All my services can connect to any computer on the IITR network, which is a blessing when IITR restricts important portals to the intranet for no apparent reason or when I need to access GPU servers on campus network through my machines to run jobs on them.
+The Heads Up Display you see there keeps showing statistics of things running on the machine as well.
+![Screenshot_20261225-190131](Screenshot_20261225-190131.png)
+
+I hope you don't try hacking me after looking at all the stuff here :)
+Oh wait you can't, I keep things updated and sandboxed. I know y'all can cook me with some zero day, but if you do that, then you lowk deserve it.
